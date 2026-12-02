@@ -147,57 +147,62 @@ For Auth to work (needed for the future write page), add these to:
 
 ## Adding posts via Apple Shortcuts
 
-New entries are created from an Apple Shortcut that talks directly to the Firestore REST API using Firebase email/password authentication. No backend or build step required.
+New entries are created by calling a Firebase Cloud Function from an Apple Shortcut. The function handles auth, note number calculation, image resizing, Storage upload, and the Firestore write — the Shortcut makes one HTTP call.
 
-### One-time Firebase setup
+### Prerequisites
 
-1. Firebase Console → Authentication → Sign-in method → enable **Email/Password**.
-2. Authentication → Users → **Add user** → your email + a strong password.
-3. In `firestore.rules`, replace `YOUR_OWNER_EMAIL` with that email, then paste the updated rules into the Firebase Console (Firestore → Rules tab).
+- Firebase project must be on the **Blaze (pay-as-you-go)** plan — required for Cloud Functions. The free usage tier still applies (2M invocations/month free).
 
-### One-time: get your refresh token
+### One-time: deploy the Cloud Function
 
-Make this HTTP call once (curl, Insomnia, Postman, etc.) to get a long-lived refresh token:
-
-```
-POST https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=YOUR_API_KEY
-Content-Type: application/json
-
-{ "email": "you@example.com", "password": "yourpassword", "returnSecureToken": true }
+```sh
+npm install -g firebase-tools
+firebase login
+cd functions && npm install && cd ..
+firebase functions:secrets:set ENTRY_SECRET
+# paste any long random string when prompted — this is your auth token for Shortcuts
+firebase deploy --only functions
 ```
 
-`YOUR_API_KEY` is the `apiKey` value from `js/firebase.js`. Save the `refreshToken` from the response — store it as a text variable inside your Shortcut (not in the repo).
-
-### How the Shortcut works (two HTTP calls per post)
-
-**Call 1 — exchange the refresh token for a fresh ID token** (ID tokens expire after 1 hour; this keeps the Shortcut evergreen):
-
+The function URL after deploy:
 ```
-POST https://securetoken.googleapis.com/v1/token?key=YOUR_API_KEY
-Content-Type: application/x-www-form-urlencoded
-
-grant_type=refresh_token&refresh_token=YOUR_REFRESH_TOKEN
+https://us-central1-everyday-altar.cloudfunctions.net/createEntry
 ```
 
-Parse `id_token` from the JSON response.
+### How the Shortcut works (one HTTP call per post)
 
-**Call 2 — create the Firestore document:**
+**POST** to the function URL:
 
 ```
-POST https://firestore.googleapis.com/v1/projects/YOUR_PROJECT_ID/databases/(default)/documents/entries
-Authorization: Bearer {id_token from Call 1}
+Authorization: Bearer YOUR_ENTRY_SECRET
 Content-Type: application/json
 
 {
-  "fields": {
-    "date":      { "timestampValue": "<ISO8601 timestamp for the entry date>" },
-    "createdAt": { "timestampValue": "<ISO8601 timestamp for now>" },
-    "caption":   { "stringValue": "<your caption text>" },
-    "imgPaths":  { "arrayValue": { "values": [] } }
-  }
+  "date":   "2026-11-30",
+  "text":   "today's note",
+  "images": ["<base64-encoded JPEG — optional>"]
 }
 ```
 
-Firestore auto-generates the document ID because the POST targets the collection path, not a specific document. Image upload support can be added later as a third call to the Firebase Storage REST API.
+- `date`: required, `YYYY-MM-DD` string
+- `text`: optional string
+- `images`: optional array of base64 strings; each decoded image must be under 2MB (the function resizes to 640px wide before uploading)
 
-`YOUR_PROJECT_ID` is the `projectId` value from `js/firebase.js`.
+**Response on success:**
+
+```json
+{
+  "id":         "<firestore doc id>",
+  "noteNumber": 1398,
+  "date":       "2026-11-30",
+  "text":       "today's note",
+  "imgPaths":   ["https://firebasestorage.googleapis.com/..."],
+  "created":    true
+}
+```
+
+`created: false` means an existing entry for that date was updated (upsert behavior — running the Shortcut twice on the same day overwrites, never duplicates).
+
+### Firestore indexes
+
+The upsert query (`where dateStr == date`) requires a single-field index on `dateStr`. Firestore creates this automatically on the first write; if the console prompts you to create it manually, follow the link it provides.
