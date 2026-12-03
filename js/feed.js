@@ -122,6 +122,8 @@ function buildArticle(entry) {
   dateLine.textContent = `{ ${getNoteNumber(entry)} — ${formatDate(entry.date)} }`;
   article.appendChild(dateLine);
 
+  let randomRotation = Math.random() * 5 - 2.5;
+  article.style.transform = `rotate(${randomRotation}deg)`;
   return article;
 }
 

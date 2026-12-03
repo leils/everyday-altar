@@ -54,8 +54,11 @@ async function processAndUploadImage(base64Str, storagePath) {
     );
   }
 
-  // Resize to max MAX_IMAGE_WIDTH px wide, preserve aspect ratio, output JPEG.
+  // Rotate based on EXIF orientation tag first, then strip EXIF.
+  // iOS stores photos in sensor-native orientation with an EXIF correction hint;
+  // without this, images appear sideways or upside-down after EXIF is stripped.
   const jpeg = await sharp(buffer)
+    .rotate()
     .resize({ width: MAX_IMAGE_WIDTH, withoutEnlargement: true })
     .jpeg({ quality: 85 })
     .toBuffer();
@@ -73,7 +76,7 @@ async function processAndUploadImage(base64Str, storagePath) {
   // (effectively permanent for a personal archive).
   const [signedUrl] = await file.getSignedUrl({
     action:  "read",
-    expires: "01-01-2125",
+    expires: "01-01-2425",
   });
 
   return signedUrl;
