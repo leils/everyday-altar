@@ -8,8 +8,8 @@ admin.initializeApp();
 const db      = admin.firestore();
 const storage = admin.storage();
 
-// The practice began on this date. Used to compute noteNumber.
-const PRACTICE_START_DATE = new Date("2023-02-01");
+// Practice start — use UTC noon so day math matches entry dates (also parsed at noon).
+const PRACTICE_START_DATE = new Date("2023-02-01T12:00:00Z");
 
 // ENTRY_SECRET is stored as a Firebase Secret (not an env var in plain text).
 // Set it once with: firebase functions:secrets:set ENTRY_SECRET
@@ -34,11 +34,11 @@ function daysBetween(a, b) {
   return Math.floor((b.getTime() - a.getTime()) / msPerDay);
 }
 
-// Compute the 1-indexed note number for a given entry date string (YYYY-MM-DD).
+// Compute the zero-indexed note number for a given entry date string (YYYY-MM-DD).
 function computeNoteNumber(dateStr) {
   // Parse as UTC noon to avoid DST boundary issues.
   const entryDate = new Date(`${dateStr}T12:00:00Z`);
-  return daysBetween(PRACTICE_START_DATE, entryDate) + 1;
+  return daysBetween(PRACTICE_START_DATE, entryDate);
 }
 
 // Decode a base64 string, validate its size, resize via sharp, and upload to
@@ -54,8 +54,11 @@ async function processAndUploadImage(base64Str, storagePath) {
     );
   }
 
-  // Resize to max MAX_IMAGE_WIDTH px wide, preserve aspect ratio, output JPEG.
+  // Rotate based on EXIF orientation tag first, then strip EXIF.
+  // iOS stores photos in sensor-native orientation with an EXIF correction hint;
+  // without this, images appear sideways or upside-down after EXIF is stripped.
   const jpeg = await sharp(buffer)
+    .rotate()
     .resize({ width: MAX_IMAGE_WIDTH, withoutEnlargement: true })
     .jpeg({ quality: 85 })
     .toBuffer();
@@ -73,7 +76,7 @@ async function processAndUploadImage(base64Str, storagePath) {
   // (effectively permanent for a personal archive).
   const [signedUrl] = await file.getSignedUrl({
     action:  "read",
-    expires: "01-01-2125",
+    expires: "01-01-2425",
   });
 
   return signedUrl;

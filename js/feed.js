@@ -13,7 +13,7 @@ import {
 
 // Practice start date — used to compute noteNumber for entries that pre-date
 // the Cloud Function (which now stores noteNumber directly on the document).
-const PRACTICE_START = new Date("2023-02-01");
+const PRACTICE_START = new Date("2023-02-01T12:00:00Z");
 
 const PAGE_SIZE = 20;
 
@@ -85,7 +85,7 @@ function getNoteNumber(entry) {
   // Fall back: compute from date Timestamp using the practice start date.
   const msPerDay = 1000 * 60 * 60 * 24;
   const entryDate = entry.date.toDate();
-  return Math.floor((entryDate.getTime() - PRACTICE_START.getTime()) / msPerDay) + 1;
+  return Math.floor((entryDate.getTime() - PRACTICE_START.getTime()) / msPerDay);
 }
 
 // Build an <article> element for a single entry.
@@ -122,6 +122,8 @@ function buildArticle(entry) {
   dateLine.textContent = `{ ${getNoteNumber(entry)} — ${formatDate(entry.date)} }`;
   article.appendChild(dateLine);
 
+  let randomRotation = Math.random() * 5 - 2.5;
+  article.style.transform = `rotate(${randomRotation}deg)`;
   return article;
 }
 
