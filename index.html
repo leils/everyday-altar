@@ -10,8 +10,26 @@
 
   <header>
     <h1>everyday altar</h1>
-    <p>daily creative practice by <a href="https://leiac.me">leia</a></p>
+    <p><span id="practice" class="interactive">daily creative practice*</span> by <a href="https://leiac.me">leia</a></p>
   </header>
+    <dialog id="practiceDialog">
+      <i>dailies</i>
+      <br/>
+      <p>I adopted a daily practice starting in 2023 of doing one creative act per day, as part of a 100-day-of-making challenge. What started as "100 days of words", has turned into "every day, creating". My rules are loose and breathable.</p>
+
+      <ol>
+        <li>It must be a creative act. A creative act is anything from painting a masterpiece, to writing a poem, to taking a single picture of something that catches my eye.</li>
+        <li>It must be documented. The creative act gets photographed, written about, documented in some way, and added to the archive.</li>
+        <li>It should happen within the day. This one is ... more flexible. My aim is to do the creative act between the time I wake up in the morning, and the time I go to sleep at night. However, if it is posted before noon the next day, that's ok too.</li>
+        <li>I am allowed breaks days. I must post that it's a break day. (Writing the word "break" is a creative act too).</li>
+      </ol>
+
+      <p>I'd previously documented my dailies on ig, under the handle <a href="https://instagram.com/everydayaltar">@everydayaltar</a>. On Dec 2, 2026 I migrated this practice to this website, which will hopefully give it a more personal and less large-corporation-social-media home. All previous dailies are on the ig account, hopefully to be migrated here eventually.</p>
+
+			<form method="dialog">
+				<button id="practiceCloseBtn">OK</button>
+			</form>
+		</dialog>
 
   <main>
     <p id="empty-state" hidden>No posts yet.</p>
@@ -27,5 +45,18 @@
   </footer>
 
   <script type="module" src="js/feed.js"></script>
+  <script>
+    const practiceDialog = document.getElementById('practiceDialog');
+    const practiceBtn = document.getElementById('practice');
+    const practiceCloseBtn = document.getElementById('practiceCloseBtn');
+
+    practiceBtn.addEventListener('click', () => {
+      practiceDialog.showModal();
+    });
+
+    practiceCloseBtn.addEventListener('click', () => {
+      practiceDialog.close();
+    });
+  </script>
 </body>
 </html>
