@@ -8,8 +8,8 @@ admin.initializeApp();
 const db      = admin.firestore();
 const storage = admin.storage();
 
-// The practice began on this date. Used to compute noteNumber.
-const PRACTICE_START_DATE = new Date("2023-02-01");
+// Practice start — use UTC noon so day math matches entry dates (also parsed at noon).
+const PRACTICE_START_DATE = new Date("2023-02-01T12:00:00Z");
 
 // ENTRY_SECRET is stored as a Firebase Secret (not an env var in plain text).
 // Set it once with: firebase functions:secrets:set ENTRY_SECRET
@@ -34,11 +34,11 @@ function daysBetween(a, b) {
   return Math.floor((b.getTime() - a.getTime()) / msPerDay);
 }
 
-// Compute the 1-indexed note number for a given entry date string (YYYY-MM-DD).
+// Compute the zero-indexed note number for a given entry date string (YYYY-MM-DD).
 function computeNoteNumber(dateStr) {
   // Parse as UTC noon to avoid DST boundary issues.
   const entryDate = new Date(`${dateStr}T12:00:00Z`);
-  return daysBetween(PRACTICE_START_DATE, entryDate) + 1;
+  return daysBetween(PRACTICE_START_DATE, entryDate);
 }
 
 // Decode a base64 string, validate its size, resize via sharp, and upload to
