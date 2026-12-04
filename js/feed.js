@@ -48,8 +48,7 @@ async function loadPage() {
     }
 
     for (const docSnap of snapshot.docs) {
-      const article = await buildArticle(docSnap.data());
-      feedEl.appendChild(article);  // docSnap.data() returns the entry fields
+      feedEl.appendChild(buildArticle(docSnap.data()));
     }
 
     if (snapshot.docs.length > 0) {
@@ -88,23 +87,78 @@ function getNoteNumber(entry) {
   return Math.floor((entryDate.getTime() - PRACTICE_START.getTime()) / msPerDay);
 }
 
+// Stack multiple images in one cell; click cycles which layer is visible.
+function buildImageStack(urls, dateLabel) {
+  const stack = document.createElement("div");
+  stack.className = "image-stack";
+  const multi = urls.length > 1;
+  if (multi) {
+    stack.classList.add("image-stack--multi");
+    stack.setAttribute("role", "button");
+    stack.setAttribute("tabindex", "0");
+    stack.setAttribute(
+      "aria-label",
+      `Photos from ${dateLabel}. Click to show next image.`
+    );
+  }
+
+  urls.forEach((url, index) => {
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = multi
+      ? `Photo ${index + 1} of ${urls.length} from ${dateLabel}`
+      : `Photo from ${dateLabel}`;
+    img.decoding = "async";
+    if (multi) {
+      if (index === 0) img.classList.add("is-active");
+    }
+    stack.appendChild(img);
+  });
+
+  if (multi) {
+    const counter = document.createElement("span");
+    counter.className = "image-stack__counter";
+    counter.setAttribute("aria-hidden", "true");
+    counter.textContent = `1 / ${urls.length}`;
+    stack.appendChild(counter);
+
+    let index = 0;
+    const images = stack.querySelectorAll("img");
+
+    function showAt(i) {
+      index = i;
+      images.forEach((img, j) => {
+        img.classList.toggle("is-active", j === index);
+      });
+      counter.textContent = `${index + 1} / ${urls.length}`;
+    }
+
+    function showNext() {
+      showAt((index + 1) % urls.length);
+    }
+
+    stack.addEventListener("click", (e) => {
+      e.preventDefault();
+      showNext();
+    });
+    stack.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        showNext();
+      }
+    });
+  }
+
+  return stack;
+}
+
 // Build an <article> element for a single entry.
 function buildArticle(entry) {
   const article = document.createElement("article");
+  const dateLabel = formatDate(entry.date);
 
-  // Images — stored as full download URLs, used directly as img.src.
   if (entry.imgPaths && entry.imgPaths.length > 0) {
-    const imageWrap = document.createElement("div");
-    imageWrap.className = "post-images";
-
-    for (const url of entry.imgPaths) {
-      const img = document.createElement("img");
-      img.src = url;
-      img.alt = `Photo from ${formatDate(entry.date)}`;
-      imageWrap.appendChild(img);
-    }
-
-    article.appendChild(imageWrap);
+    article.appendChild(buildImageStack(entry.imgPaths, dateLabel));
   }
 
   // Text (new field) with fallback to caption (old field) for older entries.
